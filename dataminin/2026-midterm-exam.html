@@ -18,14 +18,28 @@ main{max-width:1140px;margin:auto;padding:24px;display:grid;grid-template-column
 @media(max-width:850px){main{display:flex;flex-direction:column;padding:15px;gap:15px}.sidebar{width:100%;position:static;order:-1}.sidebar .panel{padding:13px}.question-grid{grid-template-columns:repeat(10,1fr);gap:5px}.question{padding:15px}.toolbar-inner{padding:9px 15px;gap:9px}header{padding:25px 15px}.toolbar .secondary{display:none}.question-body{width:100%}.question h2{font-size:16px}}
 @media(max-width:480px){.question-grid{grid-template-columns:repeat(10,1fr);gap:4px}.qnav{font-size:12px;padding:4px 0}.option{gap:8px;padding:10px}.toolbar-inner{gap:7px}.toolbar button{padding:8px 10px;font-size:13px}.toolbar .progress-label{font-size:12px}.score-panel{padding:16px}}
 @media print{header{color:#111;background:white;border-bottom:2px solid #111;padding:15px}body{background:#fff}.meta{color:#333}.meta span{border:none;padding:0 12px 0 0}.toolbar,.sidebar,.bottom-controls,.context-link,.score-panel{display:none!important}main{display:block;padding:0;max-width:none}.question{border:none;box-shadow:none;break-inside:avoid;margin:0;padding:12px 0}.options{gap:4px}.option{border:0;background:white!important;padding:3px 0}.qnumber{color:#111;background:white;padding:0}.question h2{margin:8px 0}.result{display:none!important}}
+
+.answer-panel{margin:0 0 18px;border:1px solid #a8c8d4;border-radius:12px;background:#fff;padding:20px 22px}
+.answer-panel h2{margin:0 0 6px;font-size:19px}.answer-panel p{margin:0 0 13px;color:var(--muted);font-size:14px}
+.answer-key-grid{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:7px}
+.answer-key-item{display:flex;align-items:center;justify-content:center;gap:5px;padding:8px 4px;border:1px solid #c8dce5;border-radius:7px;background:var(--brand-light);text-align:center;text-decoration:none;font-size:14px;color:var(--brand)}
+.answer-key-item span{color:var(--muted);font-size:12px}.answer-key-item strong{font-size:17px}.answer-key-item:hover{border-color:var(--brand)}
+.inline-key{display:none;margin:10px 0 0;font-weight:650;color:var(--good);font-size:14px}
+.reveal-keys .inline-key{display:block}.reveal-keys .option.key-option:not(.incorrect-selected){background:var(--good-bg);border-color:#86ba9c}.reveal-keys .option.key-option .letter{color:var(--good)}
+@media(max-width:600px){.answer-panel{padding:15px}.answer-key-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.toolbar-inner{flex-wrap:wrap}.toolbar-inner .progress-wrap{flex:1 1 100%}.toolbar-inner button:not(.secondary){flex:1}}
+@media print{.answer-panel,.inline-key{display:none!important}.reveal-keys .option.key-option{background:white!important;border-color:transparent!important}}
 </style>
 </head>
 <body>
 <header><div class="head-inner"><h1>資料探勘・期中考練習</h1><div class="meta"><span>2026 年 11 月 17 日</span><span>50 題單選</span><span>每題 2 分</span><span>滿分 100 分</span></div></div></header>
-<div class="toolbar"><div class="toolbar-inner"><div class="progress-wrap"><div class="progress-label"><span id="progressText">已答 0 / 50</span><span id="elapsed">00:00</span></div><div class="track"><div id="progressBar"></div></div></div><button id="printBtn" class="secondary" type="button">列印</button><button id="resetBtn" type="button">重考</button><button id="submitBtn" class="primary" type="button">提交試卷</button></div></div>
+<div class="toolbar"><div class="toolbar-inner"><div class="progress-wrap"><div class="progress-label"><span id="progressText">已答 0 / 50</span><span id="elapsed">00:00</span></div><div class="track"><div id="progressBar"></div></div></div><button id="printBtn" class="secondary" type="button">列印</button><button id="answersBtn" type="button" aria-controls="answerPanel" aria-pressed="false">查看全部答案</button><button id="resetBtn" type="button">重考</button><button id="submitBtn" class="primary" type="button">提交試卷</button></div></div>
 <main>
 <section class="question-body" aria-label="試題">
 <div class="notice"><strong>作答說明：</strong>每題只有一個選項。提交前不顯示答案。第 25、33、37、38 題依賴原始附圖；目前未取得附件，保留原題及選項，繳交後會另外呈現不含這四題的成績。</div>
+<section id="answerPanel" class="answer-panel" tabindex="-1" hidden>
+<h2>全部標準答案（50 題）</h2><p>點選題號可跳到該題；各題正確選項也會以綠色標示。不影響作答進度或成績。</p>
+<div id="answerKeyGrid" class="answer-key-grid" aria-label="完整答案表"></div>
+</section>
 <section id="scorePanel" class="score-panel" aria-live="polite" tabindex="-1">
 <div class="score-top"><div><h2>本次作答結果</h2><div class="score"><span id="scoreValue">0</span> <small>/ 100 分</small></div></div><button id="reviewBtn" type="button">只看錯題</button></div>
 <div class="details"><span>答對 <strong id="rightCount"></strong> 題</span><span>答錯 <strong id="wrongCount"></strong> 題</span><span>未答 <strong id="blankCount"></strong> 題</span></div><p id="fairScore" class="score-note"></p><p class="score-note">評分依原測驗系統的標準答案；第 41 題另附理論差異提醒。</p>
@@ -43,7 +57,7 @@ const get=id=>document.getElementById(id), letters=['A','B','C','D'], saveKey='d
 let saved={};try{saved=JSON.parse(localStorage.getItem(saveKey)||'{}')||{}}catch{}
 let answers=Array.isArray(saved.answers)&&saved.answers.length===50?saved.answers.map(a=>letters.includes(a)?a:null):Array(50).fill(null);
 let submitted=saved.submitted===true, elapsed=Number.isFinite(saved.elapsed)?Math.max(0,saved.elapsed):0, errorsOnly=false;
-let questionEls=[],navEls=[];
+let questionEls=[],navEls=[],answersVisible=false;
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n}
 function persist(){try{localStorage.setItem(saveKey,JSON.stringify({answers,submitted,elapsed}))}catch{}}
 function updateProgress(){let n=answers.filter(Boolean).length;get('progressText').textContent='已答 '+n+' / 50';get('progressBar').style.width=n/50*100+'%';questions.forEach((q,i)=>navEls[i].classList.toggle('answered',!!answers[i]));}
@@ -55,13 +69,22 @@ function render(){
   if(q.missingFigure)section.append(el('div','missing','原題附圖未提供，此題需搭配原圖才能完整作答。'));
   let opts=el('div','options');opts.setAttribute('role','radiogroup');opts.setAttribute('aria-labelledby',heading.id);
   q.options.forEach((choice,j)=>{
-   const l=el('label','option'), input=el('input');input.type='radio';input.name='q'+q.id;input.value=letters[j];input.checked=answers[i]===letters[j];input.disabled=submitted;
+   const l=el('label','option'), input=el('input');input.type='radio';input.name='q'+q.id;input.value=letters[j];input.checked=answers[i]===letters[j];input.disabled=submitted;if(letters[j]===q.answer)l.classList.add('key-option');
    input.addEventListener('change',()=>{answers[i]=input.value;updateProgress();persist()});l.append(input,el('span','letter',letters[j]+'.'),el('span','choice',choice));opts.append(l);
   });
-  section.append(opts,el('div','result'));get('questions').append(section);questionEls.push(section);
+  section.append(opts,el('div','inline-key','標準答案：'+q.answer),el('div','result'));get('questions').append(section);questionEls.push(section);
   const link=el('a','qnav',String(q.id));link.href='#q'+q.id;link.title='第 '+q.id+' 題'+(q.missingFigure?'（缺附圖）':'');if(q.missingFigure)link.classList.add('figure-missing');get('questionGrid').append(link);navEls.push(link);
  });
+ questions.forEach(q=>{const a=el('a','answer-key-item');a.href='#q'+q.id;a.setAttribute('aria-label','第 '+q.id+' 題：'+q.answer);a.append(el('span','',String(q.id)+'.'),el('strong','',q.answer));get('answerKeyGrid').append(a)});
  updateProgress();if(submitted)grade();
+}
+function toggleAnswers(){
+ answersVisible=!answersVisible;get('answerPanel').hidden=!answersVisible;get('questions').classList.toggle('reveal-keys',answersVisible);
+ get('answersBtn').textContent=answersVisible?'隱藏全部答案':'查看全部答案';get('answersBtn').setAttribute('aria-pressed',String(answersVisible));
+ if(answersVisible){
+  if(errorsOnly){errorsOnly=false;get('questions').classList.remove('error-only');get('reviewBtn').textContent='只看錯題';navEls.forEach(n=>n.hidden=false)}
+  get('answerPanel').scrollIntoView({block:'start'});get('answerPanel').focus({preventScroll:true})
+ }
 }
 function grade(){
  submitted=true;let correct=0,wrong=0,blank=0,fairCorrect=0,fairN=0;
@@ -82,7 +105,7 @@ function grade(){
 function submit(){if(submitted)return;const blank=answers.filter(a=>!a).length;if(blank&&!confirm('尚有 '+blank+' 道未作答，確定要繳交嗎？'))return;grade();get('scorePanel').scrollIntoView({block:'start'});get('scorePanel').focus({preventScroll:true})}
 function reset(){if(!confirm('確定開始新一次作答？目前進度和成績將清除。'))return;try{localStorage.removeItem(saveKey)}catch{}location.reload()}
 function formatTime(t){const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;return (h?h+':':'')+String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')}
-get('submitBtn').addEventListener('click',submit);get('bottomSubmit').addEventListener('click',submit);get('resetBtn').addEventListener('click',reset);get('printBtn').addEventListener('click',()=>window.print());
+get('answersBtn').addEventListener('click',toggleAnswers);get('submitBtn').addEventListener('click',submit);get('bottomSubmit').addEventListener('click',submit);get('resetBtn').addEventListener('click',reset);get('printBtn').addEventListener('click',()=>window.print());
 get('reviewBtn').addEventListener('click',()=>{errorsOnly=!errorsOnly;get('questions').classList.toggle('error-only',errorsOnly);get('reviewBtn').textContent=errorsOnly?'顯示所有題目':'只看錯題';navEls.forEach((n,i)=>{n.hidden=errorsOnly&&answers[i]===questions[i].answer})});
 render();get('elapsed').textContent=formatTime(Math.floor(elapsed));setInterval(()=>{if(!submitted){elapsed++;get('elapsed').textContent=formatTime(Math.floor(elapsed));if(elapsed%10===0)persist()}},1000);
 </script>
